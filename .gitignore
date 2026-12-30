@@ -1,0 +1,24 @@
+# Local toolchain & generated artifacts
+toolchain/
+output/
+keystore/
+*.jks
+*.keystore
+keystore.properties
+local.properties
+
+# Gradle & Android Studio
+.gradle/
+**/build/
+**/.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# Internal scratch / session ledger
+docs/superpowers/plans/progress.md
+.DS_Store
+Thumbs.db

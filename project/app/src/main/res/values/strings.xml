@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">手机搜题助手</string>
+    <string name="accessibility_service_label">手机搜题助手 - 静默截屏服务</string>
+    <string name="accessibility_service_description">仅用于点击悬浮窗截屏按钮时通过系统无障碍接口静默截取当前屏幕内容，不监听按键或读取界面隐私。</string>
+</resources>
