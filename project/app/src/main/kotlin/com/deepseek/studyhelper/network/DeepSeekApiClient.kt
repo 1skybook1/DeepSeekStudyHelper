@@ -4,6 +4,11 @@ import com.deepseek.studyhelper.data.model.AppSettings
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import okhttp3.Call
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -49,11 +54,7 @@ class DeepSeekApiClient(
     }
 
     val call = okHttpClient.newCall(request)
-    val handle = currentCoroutineContext().job.invokeOnCompletion { cause ->
-      if (cause != null) {
-        call.cancel()
-      }
-    }
+    val watcher = call.watchCancellation()
 
     try {
       call.execute().use { response ->
@@ -69,6 +70,8 @@ class DeepSeekApiClient(
           return@flow
         }
 
+        var finished = false
+        var hasAnswer = false
         while (currentCoroutineContext().isActive) {
           val line = source.readUtf8Line() ?: break
           if (line.isEmpty() || line.startsWith(":")) continue
@@ -81,10 +84,14 @@ class DeepSeekApiClient(
                 emit(StreamEvent.ThinkingDelta(parsed.reasoning))
               }
               if (!parsed.content.isNullOrEmpty()) {
+                if (parsed.content.isNotBlank()) hasAnswer = true
                 emit(StreamEvent.ContentDelta(parsed.content))
               }
             }
-            ParsedChunk.Done -> break
+            ParsedChunk.Done -> {
+              finished = true
+              break
+            }
             is ParsedChunk.ApiError -> {
               emit(StreamEvent.Error(parsed.message))
               return@flow
@@ -94,7 +101,11 @@ class DeepSeekApiClient(
         }
 
         if (currentCoroutineContext().isActive) {
-          emit(StreamEvent.Completed(usedModel = effectiveModel, routedToVision = routedToVision))
+          emit(when {
+            !finished -> StreamEvent.Error("连接提前结束，回答可能不完整，请重试。")
+            !hasAnswer -> StreamEvent.Error("没有收到回答，请重试或检查模型设置。")
+            else -> StreamEvent.Completed(usedModel = effectiveModel, routedToVision = routedToVision)
+          })
         }
       }
     } catch (e: IOException) {
@@ -102,7 +113,7 @@ class DeepSeekApiClient(
         emit(StreamEvent.Error("网络请求失败：${e.message ?: "请检查网络连接"}"))
       }
     } finally {
-      handle.dispose()
+      watcher.complete()
     }
   }.flowOn(Dispatchers.IO)
 
@@ -123,10 +134,15 @@ class DeepSeekApiClient(
         return@withContext Result.failure(IOException("Base URL 格式无效，请以 http:// 或 https:// 开头。"))
       }
 
+      val call = okHttpClient.newCall(request)
+      val watcher = call.watchCancellation()
       try {
-        okHttpClient.newCall(request).execute().use { response ->
+        call.execute().use { response ->
           if (response.isSuccessful) {
-            Result.success(Unit)
+            val body = response.body?.string().orEmpty()
+            val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull()
+            if (root?.get("data") is JsonArray) Result.success(Unit)
+            else Result.failure(IOException("接口没有返回模型列表，请检查接口地址。"))
           } else {
             val body = runCatching { response.body?.string() }.getOrNull()
             Result.failure(IOException(DeepSeekSseParser.parseErrorMessage(response.code, body)))
@@ -134,8 +150,16 @@ class DeepSeekApiClient(
         }
       } catch (e: IOException) {
         Result.failure(IOException("连接失败：${e.message ?: "请检查 Base URL 或网络"}"))
+      } finally {
+        watcher.complete()
       }
     }
+
+  // A child job is cancelled as soon as the parent starts cancelling. Waiting for
+  // parent completion would leave a blocked socket read alive until timeout.
+  private suspend fun Call.watchCancellation() = Job(currentCoroutineContext().job).also { watcher ->
+    watcher.invokeOnCompletion { cause -> if (cause != null) cancel() }
+  }
 
   companion object {
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()

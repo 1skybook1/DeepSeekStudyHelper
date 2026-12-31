@@ -4,11 +4,21 @@
 
 在 Android 任意应用上层使用极简悬浮窗，直接调用 **DeepSeek 多模态 API** 完成文字提问、无障碍静默截屏搜题和后置摄像头内嵌拍照，全程不切出当前正在使用的应用。
 
-**v1.0.0** 首个正式发布版：实现纯图标悬浮面板、面板快捷指令图标、Android 11+ 无障碍静默截屏（支持框选裁剪）、后置 CameraX 取景（含国产 ROM 方案 A 半透明兜底）与 vivo / realme / 小米专项权限指引。[查看中英文版本说明](CHANGELOG.md)
-
-A lightweight floating Android AI study assistant over other apps. Version 1.0.0 introduces an icon-only overlay panel, silent accessibility screenshots with region cropping, inline rear-camera capture with translucent fallback, and streaming DeepSeek multimodal Q&A.
+**v1.1.0** 更新了首页、设置、历史和悬浮窗。现在可以按题目或回答搜索历史，先测试连接再保存密钥，也能在发送失败后继续编辑原问题。[查看中英文版本说明](CHANGELOG.md)
 
 **[下载 Android 安装包](https://github.com/1skybook1/DeepSeekStudyHelper/releases/latest/download/DeepSeekStudyHelper-release.apk)** · [查看发行说明](https://github.com/1skybook1/DeepSeekStudyHelper/releases/latest) · [功能概览](#功能概览)
+
+## 界面预览
+
+以下是 Android 本地渲染的示例，使用模拟权限状态和示例问答。
+
+<p>
+  <img src="docs/screenshots/home.png" alt="首页" width="23%" />
+  <img src="docs/screenshots/settings.png" alt="设置" width="23%" />
+  <img src="docs/screenshots/history.png" alt="历史记录" width="23%" />
+  <img src="docs/screenshots/dark.png" alt="深色模式" width="23%" />
+</p>
+<img src="docs/screenshots/overlay.png" alt="悬浮面板" width="352" />
 
 ## 功能概览
 
@@ -29,18 +39,17 @@ A lightweight floating Android AI study assistant over other apps. Version 1.0.0
 - **安装包说明**：发行版 APK 为自签名 Release 包（APK Signature Scheme v2），未上架应用商店。
 
 1. 下载发行版中的 **`DeepSeekStudyHelper-release.apk`** 并安装到手机。
-2. 打开 **「手机搜题助手」**，切到 **「设置与快捷」** 标签页，填入你的 DeepSeek API Key，点击 **「保存密钥与地址」** → **「测试连通性」**。
-3. 切回 **「控制台」**，按体检列表依次授予：
-   - 悬浮窗权限（显示在其他应用上层）
-   - 后置相机权限
-   - 通知权限（Android 13+ 前台常驻服务）
-   - 电池优化白名单（防后台查杀）
-   - 无障碍静默截屏服务（见下方侧载解锁步骤）
-4. 点击 **「开启悬浮助手」**，切到微信、浏览器或网课应用即可使用。
+2. 在 **首页 → DeepSeek API** 填入密钥，点 **测试连接** 检查模型列表是否可访问，点 **保存** 生效。也可在 **设置** 中编辑。测试成功仅表明接口返回了模型列表。
+3. 点 **允许显示悬浮窗** 并完成授权。返回首页后，点 **开启悬浮助手**。切换到题目所在应用，轻点悬浮球即可打字提问。
+4. 使用截屏或拍照时，再分别开启 **截屏搜题** 或 **拍照搜题**。通知和电池选项在 **后台运行** 中。
+5. 长按悬浮面板的图标可以查看用途。**截屏直发会立即发送整屏**，只想发送部分内容时请用截屏按钮框选。换题时点清空图标，避免把之前的对话一并发送。
+6. 在 **历史** 搜索题目或回答，点开记录可以复制、查看思考过程或删除。最近 100 条记录保存在本机。
+
+从仓库 v1.0.0 升级时直接覆盖安装即可。调试版使用独立包名 `com.deepseek.studyhelper.debug`，不共享正式版的数据和权限。
 
 ## 国产系统权限适配（vivo / realme / 小米）
 
-侧载安装 APK 后，Android 13+ 默认会对无障碍服务启用“受限设置”保护。主应用控制台会自动识别当前品牌并提供一键跳转按钮：
+侧载安装 APK 后，Android 13+ 默认会对无障碍服务启用“受限设置”保护。在 **首页 → 后台运行 → 系统设置指引** 可查看品牌对应的操作步骤和跳转按钮。
 
 | 品牌 / 系统 | 关键设置项 |
 | --- | --- |
@@ -52,9 +61,9 @@ A lightweight floating Android AI study assistant over other apps. Version 1.0.0
 ## 隐私与安全
 
 - API Key 使用 Android Keystore（`EncryptedSharedPreferences` / AES-256-GCM）本地加密保存，不会明文写入普通配置或日志。
-- 应用直连你配置的 DeepSeek HTTPS 接口，不经过任何第三方中转服务器。
+- 默认直连 DeepSeek。自定义 HTTPS 接口会收到密钥、提问和所附图片，请仅使用你信任的服务。
 - 无障碍服务仅声明 `android:canTakeScreenshot="true"`，**不**监听按键、**不**读取界面节点内容、**不**执行模拟点击。
-- 截图与照片默认经裁剪并等比压缩至长边最大 `1600px`（JPEG 85%）后发送，不保留未压缩原图在日志中。
+- 选区缩略图只保留选区内容。截图和照片在发送前等比压缩至长边最大 `1600px`（JPEG 85%）后发送，不保留未压缩原图在日志中。
 - 仓库中不包含任何签名私钥或 `keystore.properties`。
 
 ## 从源码构建
@@ -86,4 +95,4 @@ cd project
 
 - [技术设计文档](docs/superpowers/specs/2026-12-17-deepseek-study-helper-design.md)
 - [实施计划](docs/superpowers/plans/2026-12-17-deepseek-study-helper-plan.md)
-- 当前版本已在本地完成 **36/36** 单元测试、`assembleRelease`、`lintVitalRelease`、R8 压缩混淆及 `apksigner` V2 签名校验。由于构建机未连接真机，悬浮窗输入法、无障碍截屏及 vivo / realme / 小米后台相机兜底体验仍需在实机上进一步验证。
+- v1.1.0 已通过 47 项自动化测试、`assembleRelease`、`lintVitalRelease`、R8 和 APK v2 签名验证。Debug Lint 有 44 条警告、0 个错误。网络测试使用模拟服务，尚未用真实密钥或真机验证悬浮窗输入、截屏和各品牌后台相机。

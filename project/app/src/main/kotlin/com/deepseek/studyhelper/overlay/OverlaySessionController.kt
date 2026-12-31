@@ -9,6 +9,7 @@ import com.deepseek.studyhelper.data.model.ShortcutActionMode
 import com.deepseek.studyhelper.media.NormalizedCropRect
 import com.deepseek.studyhelper.network.ConversationTurn
 import com.deepseek.studyhelper.network.StreamEvent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -53,6 +54,7 @@ class OverlaySessionController(
     prompt: String,
     model: String,
     bitmap: Bitmap?,
+    cropRect: NormalizedCropRect?,
     reasoning: String,
     answer: String,
   ) -> Unit,
@@ -62,7 +64,8 @@ class OverlaySessionController(
 
   private val conversationTurns = mutableListOf<ConversationTurn>()
   private var activeStreamJob: Job? = null
-  private var activeUserTurn: ConversationTurn? = null
+  private var sentDraft: String? = null
+  private var conversationEndpoint: String? = null
 
   fun expandPanel() {
     _uiState.update { it.copy(mode = OverlayDisplayMode.PANEL) }
@@ -78,6 +81,7 @@ class OverlaySessionController(
   }
 
   fun enterCameraMode() {
+    if (_uiState.value.isStreaming) return
     _uiState.update {
       it.copy(
         mode = OverlayDisplayMode.CAMERA_PREVIEW,
@@ -145,6 +149,7 @@ class OverlaySessionController(
   }
 
   fun onScreenshotClicked(enableCrop: Boolean = true, prefillPrompt: String? = null) {
+    if (_uiState.value.isStreaming) return
     scope.launch {
       when (val result = captureScreenshot()) {
         is ScreenshotResult.Success -> {
@@ -216,20 +221,24 @@ class OverlaySessionController(
   fun cancelStreaming() {
     activeStreamJob?.cancel()
     activeStreamJob = null
-    val pendingTurn = activeUserTurn
-    if (pendingTurn != null && conversationTurns.lastOrNull() === pendingTurn) {
-      conversationTurns.removeAt(conversationTurns.lastIndex)
-    }
-    activeUserTurn = null
+    restoreInput()
+  }
+
+  private fun restoreInput(notice: String? = null) {
+    val draft = sentDraft
+    sentDraft = null
     _uiState.update {
       it.copy(
         isStreaming = false,
+        draftText = if (it.draftText.isEmpty() && draft != null) draft else it.draftText,
+        statusNotice = notice,
         turnCount = conversationTurns.size,
       )
     }
   }
 
   fun executeShortcut(shortcut: PanelShortcut) {
+    if (_uiState.value.isStreaming) return
     when (shortcut.actionMode) {
       ShortcutActionMode.SCREENSHOT_AND_SEND -> {
         scope.launch {
@@ -270,8 +279,13 @@ class OverlaySessionController(
       ShortcutActionMode.SEND_TEXT_OR_ATTACHED_IMAGE -> {
         val state = _uiState.value
         val activeCrop = if (state.cropEnabled) state.cropRect else null
+        val text = state.draftText.trim()
+        if (text.isNotEmpty()) {
+          sentDraft = state.draftText
+          _uiState.update { it.copy(draftText = "") }
+        }
         dispatchQuery(
-          prompt = shortcut.promptText,
+          prompt = if (text.isEmpty()) shortcut.promptText else "${shortcut.promptText}\n\n$text",
           bitmap = state.pendingImage,
           cropRect = activeCrop,
         )
@@ -283,8 +297,9 @@ class OverlaySessionController(
     val state = _uiState.value
     val prompt = state.draftText.trim()
     val bitmap = state.pendingImage
-    if (prompt.isEmpty() && bitmap == null) return
+    if (state.isStreaming || (prompt.isEmpty() && bitmap == null)) return
     val activeCrop = if (state.cropEnabled) state.cropRect else null
+    sentDraft = state.draftText
     _uiState.update { it.copy(draftText = "") }
     dispatchQuery(
       prompt = prompt.ifBlank { "请解析这张图片。" },
@@ -298,10 +313,17 @@ class OverlaySessionController(
     bitmap: Bitmap?,
     cropRect: NormalizedCropRect?,
   ) {
-    cancelStreaming()
-
     val settings = settingsProvider()
     val apiKey = apiKeyProvider()
+    if (apiKey.isBlank()) {
+      restoreInput("请先在首页配置 DeepSeek API 密钥。")
+      return
+    }
+    // Never forward previous questions or images to a newly configured server.
+    if (conversationEndpoint != settings.baseUrl) {
+      conversationTurns.clear()
+      conversationEndpoint = settings.baseUrl
+    }
 
     _uiState.update {
       it.copy(
@@ -322,13 +344,10 @@ class OverlaySessionController(
       val encodedImage = if (bitmap != null) {
         try {
           encodeImage(bitmap, cropRect)
+        } catch (e: CancellationException) {
+          throw e
         } catch (e: Exception) {
-          _uiState.update {
-            it.copy(
-              isStreaming = false,
-              statusNotice = "图片处理失败：${e.message ?: "请重试"}",
-            )
-          }
+          restoreInput("图片处理失败，请重试。")
           return@launch
         }
       } else {
@@ -340,10 +359,8 @@ class OverlaySessionController(
         text = prompt,
         imageDataUrl = encodedImage,
       )
-      conversationTurns.add(userTurn)
-      activeUserTurn = userTurn
-      val snapshotTurns = conversationTurns.toList()
-      _uiState.update { it.copy(turnCount = conversationTurns.size) }
+      val snapshotTurns = conversationTurns + userTurn
+      _uiState.update { it.copy(turnCount = snapshotTurns.size) }
 
       streamChat(settings, apiKey, snapshotTurns).collect { event ->
         when (event) {
@@ -357,10 +374,13 @@ class OverlaySessionController(
           }
           is StreamEvent.Completed -> {
             val finalAnswer = answerBuf.toString()
-            activeUserTurn = null
-            if (finalAnswer.isNotEmpty()) {
-              conversationTurns.add(ConversationTurn(role = "assistant", text = finalAnswer))
+            if (finalAnswer.isBlank()) {
+              restoreInput("没有收到回答，请重试。")
+              return@collect
             }
+            sentDraft = null
+            conversationTurns.add(userTurn)
+            conversationTurns.add(ConversationTurn(role = "assistant", text = finalAnswer))
             _uiState.update {
               it.copy(
                 isStreaming = false,
@@ -371,29 +391,21 @@ class OverlaySessionController(
                 turnCount = conversationTurns.size,
               )
             }
-            runCatching {
-              onSaveHistory(
-                prompt,
-                event.usedModel,
-                bitmap,
-                thinkingBuf.toString(),
-                finalAnswer,
-              )
+            // Saving a completed answer must survive a subsequent send or clear.
+            scope.launch {
+              try {
+                onSaveHistory(prompt, event.usedModel, bitmap, cropRect, thinkingBuf.toString(), finalAnswer)
+              } catch (e: CancellationException) {
+                throw e
+              } catch (_: Exception) {
+                _uiState.update {
+                  if (!it.isStreaming && it.answerText == finalAnswer) it.copy(statusNotice = "回答未能保存到本机。")
+                  else it
+                }
+              }
             }
           }
-          is StreamEvent.Error -> {
-            if (conversationTurns.lastOrNull() === userTurn) {
-              conversationTurns.removeAt(conversationTurns.lastIndex)
-            }
-            activeUserTurn = null
-            _uiState.update {
-              it.copy(
-                isStreaming = false,
-                statusNotice = event.message,
-                turnCount = conversationTurns.size,
-              )
-            }
-          }
+          is StreamEvent.Error -> restoreInput(event.message)
         }
       }
     }

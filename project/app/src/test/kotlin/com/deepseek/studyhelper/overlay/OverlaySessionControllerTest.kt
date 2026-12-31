@@ -34,6 +34,8 @@ class OverlaySessionControllerTest {
     captureResult: ScreenshotResult = ScreenshotResult.Success(fakeBitmap),
     capturedTurns: MutableList<List<ConversationTurn>> = mutableListOf(),
     savedHistoryCount: IntArray = intArrayOf(0),
+    savedCrop: (NormalizedCropRect?) -> Unit = {},
+    endpoint: () -> String = { AppSettings.DEFAULT_BASE_URL },
     events: List<StreamEvent> = listOf(
       StreamEvent.ThinkingDelta("推理过程"),
       StreamEvent.ContentDelta("最终答案"),
@@ -42,7 +44,7 @@ class OverlaySessionControllerTest {
   ): OverlaySessionController {
     return OverlaySessionController(
       scope = this,
-      settingsProvider = { AppSettings(defaultModel = "deepseek-v4-pro") },
+      settingsProvider = { AppSettings(baseUrl = endpoint(), defaultModel = "deepseek-v4-pro") },
       apiKeyProvider = { "sk-test" },
       captureScreenshot = { captureResult },
       encodeImage = { _, _ -> "data:image/jpeg;base64,MOCK" },
@@ -50,7 +52,10 @@ class OverlaySessionControllerTest {
         capturedTurns.add(turns)
         flowOf(*events.toTypedArray())
       },
-      onSaveHistory = { _, _, _, _, _ -> savedHistoryCount[0]++ },
+      onSaveHistory = { _, _, _, crop, _, _ ->
+        savedHistoryCount[0]++
+        savedCrop(crop)
+      },
     )
   }
 
@@ -163,7 +168,7 @@ class OverlaySessionControllerTest {
           kotlinx.coroutines.delay(10_000L)
         }
       },
-      onSaveHistory = { _, _, _, _, _ -> },
+      onSaveHistory = { _, _, _, _, _, _ -> },
     )
 
     controller.updateDraftText("unfinished question")
@@ -174,7 +179,69 @@ class OverlaySessionControllerTest {
     assertEquals(1, controller.uiState.value.turnCount)
 
     controller.cancelStreaming()
+    assertEquals("unfinished question", controller.uiState.value.draftText)
     assertFalse(controller.uiState.value.isStreaming)
     assertEquals(0, controller.uiState.value.turnCount)
+  }
+
+  @Test
+  fun errorRestoresDraftWithoutOverwritingAnotherQuestion() = runTest {
+    val saved = intArrayOf(0)
+    val controller = buildController(savedHistoryCount = saved, events = listOf(StreamEvent.Error("离线")))
+    controller.updateDraftText("第一问")
+    controller.sendCurrentInput()
+    advanceUntilIdle()
+    assertEquals("第一问", controller.uiState.value.draftText)
+    assertEquals(0, controller.uiState.value.turnCount)
+    controller.sendCurrentInput()
+    controller.updateDraftText("第二问")
+    advanceUntilIdle()
+    assertEquals("第二问", controller.uiState.value.draftText)
+    assertEquals(0, saved[0])
+  }
+
+  @Test
+  fun historyUsesTheSelectedRegionAndDoubleTapsSendOnlyOnce() = runTest {
+    var received: NormalizedCropRect? = null
+    val sent = mutableListOf<List<ConversationTurn>>()
+    val controller = buildController(capturedTurns = sent, savedCrop = { received = it })
+    controller.onScreenshotClicked()
+    advanceUntilIdle()
+    val region = NormalizedCropRect(0.1f, 0.3f, 0.9f, 0.5f)
+    controller.updateCropRect(region)
+    controller.sendCurrentInput()
+    controller.sendCurrentInput()
+    advanceUntilIdle()
+    assertEquals(region, received)
+    assertEquals(1, sent.size)
+  }
+
+  @Test
+  fun changingEndpointDoesNotForwardPreviousImages() = runTest {
+    var url = AppSettings.DEFAULT_BASE_URL
+    val sent = mutableListOf<List<ConversationTurn>>()
+    val controller = buildController(capturedTurns = sent, endpoint = { url })
+    controller.attachExternalPhoto(fakeBitmap)
+    controller.sendCurrentInput()
+    advanceUntilIdle()
+    url = "https://other.example"
+    controller.updateDraftText("第二问")
+    controller.sendCurrentInput()
+    advanceUntilIdle()
+    assertEquals(listOf(ConversationTurn("user", "第二问")), sent.last())
+  }
+
+  @Test
+  fun textShortcutIncludesTheCurrentDraft() = runTest {
+    val sent = mutableListOf<List<ConversationTurn>>()
+    val controller = buildController(capturedTurns = sent)
+    controller.updateDraftText("A short paragraph")
+    val shortcut = AppSettings.defaultShortcuts().first {
+      it.actionMode == ShortcutActionMode.SEND_TEXT_OR_ATTACHED_IMAGE
+    }
+    controller.executeShortcut(shortcut)
+    advanceUntilIdle()
+    assertEquals("${shortcut.promptText}\n\nA short paragraph", sent.single().single().text)
+    assertEquals("", controller.uiState.value.draftText)
   }
 }

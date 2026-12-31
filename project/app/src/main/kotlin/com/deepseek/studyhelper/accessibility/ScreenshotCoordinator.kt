@@ -1,6 +1,7 @@
 package com.deepseek.studyhelper.accessibility
 
 import android.graphics.Bitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,7 +58,7 @@ object ScreenshotCoordinator {
       showOverlay()
       return@withLock ScreenshotResult.Failure(
         reason = ScreenshotFailureReason.SERVICE_NOT_ENABLED,
-        message = "无障碍截屏服务尚未开启，请在主应用「控制台」中启用。",
+        message = "无障碍截屏服务尚未开启，请在首页开启「截屏搜题」。",
       )
     }
 
@@ -77,6 +78,8 @@ object ScreenshotCoordinator {
         lastCaptureTimeMs = clockProvider()
       }
       result
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: Exception) {
       ScreenshotResult.Failure(
         reason = ScreenshotFailureReason.SYSTEM_ERROR,

@@ -1,38 +1,27 @@
 package com.deepseek.studyhelper.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.deepseek.studyhelper.oem.OemHelper
+import com.deepseek.studyhelper.R
 
 data class PermissionSnapshot(
   val overlayGranted: Boolean,
@@ -56,177 +45,151 @@ fun DashboardScreen(
   onRequestBatteryWhitelist: () -> Unit,
   onJumpToSettings: () -> Unit,
 ) {
-  val context = LocalContext.current
-  val oemBrand = OemHelper.detectBrand()
-  val checklist = OemHelper.getChecklistFor(oemBrand)
-  val oemActions = OemHelper.createSettingsIntents(context, oemBrand)
-
-  Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    // Master toggle card
-    Card(
-      colors = CardDefaults.cardColors(
-        containerColor = if (isServiceRunning) {
-          MaterialTheme.colorScheme.primaryContainer
-        } else {
-          MaterialTheme.colorScheme.surfaceVariant
-        }
-      ),
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      Column(modifier = Modifier.padding(16.dp)) {
-        Text(
-          text = if (isServiceRunning) "悬浮助手运行中" else "悬浮助手未开启",
-          style = MaterialTheme.typography.titleLarge,
-          fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-          text = if (isServiceRunning) {
-            "切换到任意应用即可点击悬浮球使用截屏、后置拍照与快捷指令提问。"
-          } else {
-            "请先完成下方必要权限授权，再从本界面一键开启悬浮球。"
-          },
-          style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-          onClick = onToggleService,
-          colors = ButtonDefaults.buttonColors(
-            containerColor = if (isServiceRunning) {
-              MaterialTheme.colorScheme.error
-            } else {
-              MaterialTheme.colorScheme.primary
-            }
-          ),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Icon(
-            imageVector = if (isServiceRunning) Icons.Default.Stop else Icons.Default.PlayArrow,
-            contentDescription = null,
-          )
-          Spacer(modifier = Modifier.width(8.dp))
-          Text(if (isServiceRunning) "关闭悬浮助手" else "开启悬浮助手")
-        }
+  var help by rememberSaveable { mutableStateOf(false) }
+  val p = permissions
+  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+    PageTitle("搜题助手") {
+      IconButton(onClick = { help = true }) {
+        Icon(Icons.AutoMirrored.Outlined.HelpOutline, "使用帮助", tint = MaterialTheme.colorScheme.primary)
       }
     }
-
-    // Permission checklist card
-    Card(modifier = Modifier.fillMaxWidth()) {
-      Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        Text("权限与状态体检", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-
-        PermissionRow(
-          title = "悬浮窗权限（显示在其他应用上层）",
-          granted = permissions.overlayGranted,
-          actionLabel = "去开启",
-          onAction = onRequestOverlay,
-        )
-        PermissionRow(
-          title = if (permissions.accessibilityBound) {
-            "无障碍静默截屏服务（已连接）"
-          } else if (permissions.accessibilityEnabled) {
-            "无障碍静默截屏服务（已勾选，等待系统绑定）"
-          } else {
-            "无障碍静默截屏服务（未开启）"
-          },
-          granted = permissions.accessibilityBound || permissions.accessibilityEnabled,
-          actionLabel = "去设置",
-          onAction = onOpenAccessibility,
-        )
-        PermissionRow(
-          title = "后置相机权限",
-          granted = permissions.cameraGranted,
-          actionLabel = "去授权",
-          onAction = onRequestCamera,
-        )
-        PermissionRow(
-          title = "通知权限（Android 13+ 前台常驻）",
-          granted = permissions.notificationGranted,
-          actionLabel = "去授权",
-          onAction = onRequestNotification,
-        )
-        PermissionRow(
-          title = "电池无限制（防后台查杀）",
-          granted = permissions.ignoringBatteryOpt,
-          actionLabel = "去设置",
-          onAction = onRequestBatteryWhitelist,
-        )
-        PermissionRow(
-          title = "DeepSeek API Key",
-          granted = permissions.apiKeyConfigured,
-          actionLabel = "去填写",
-          onAction = onJumpToSettings,
-        )
-      }
-    }
-
-    // OEM-specific guide card (vivo / realme / Xiaomi)
-    Card(modifier = Modifier.fillMaxWidth()) {
-      Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Text(
-          text = "${checklist.title}",
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.SemiBold,
-        )
-        checklist.steps.forEachIndexed { index, step ->
-          Text(
-            text = "${index + 1}. $step",
-            style = MaterialTheme.typography.bodySmall,
-          )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        oemActions.forEach { action ->
-          OutlinedButton(
-            onClick = { OemHelper.launchFirstAvailable(context, action.candidateIntents) },
-            modifier = Modifier.fillMaxWidth(),
+    Group {
+      Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Box(
+            Modifier.size(54.dp).background(
+              Brush.linearGradient(listOf(Color(0xFF52C6FF), Color(0xFF007AFF), Color(0xFF4752E4))),
+              CircleShape,
+            ),
+            contentAlignment = Alignment.Center,
           ) {
-            Text(action.label)
+            Icon(painterResource(R.drawable.ic_shortcut_spark), null, Modifier.size(30.dp), tint = Color.White)
+          }
+          Column(Modifier.padding(start = 14.dp)) {
+            Text("悬浮助手", style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Spacer(Modifier.size(7.dp).background(
+                if (isServiceRunning) Color(0xFF30C467) else MaterialTheme.colorScheme.outline, CircleShape,
+              ))
+              Text(
+                when {
+                  isServiceRunning -> "运行中 · 轻点悬浮球提问"
+                  !p.overlayGranted -> "未开启 · 需要悬浮窗权限"
+                  else -> "未开启 · 可在其他应用中提问"
+                },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
           }
         }
+        val needsOverlay = !isServiceRunning && !p.overlayGranted
+        Button(
+          onClick = if (needsOverlay) onRequestOverlay else onToggleService,
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+          shape = MaterialTheme.shapes.medium,
+          colors = if (isServiceRunning) ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+          ) else ButtonDefaults.buttonColors(),
+        ) {
+          Text(when {
+            needsOverlay -> "允许显示悬浮窗"
+            isServiceRunning -> "关闭悬浮助手"
+            else -> "开启悬浮助手"
+          })
+        }
       }
     }
+    Group("搜题设置") {
+      SettingRow(
+        "DeepSeek API", Icons.Rounded.Key, Color(0xFF087EED),
+        value = if (p.apiKeyConfigured) "已配置" else "去配置", onClick = onJumpToSettings,
+      )
+      InsetDivider()
+      SettingRow(
+        "截屏搜题", Icons.Rounded.CropFree, Color(0xFF6158DB),
+        value = when {
+          p.accessibilityBound -> "已连接"
+          p.accessibilityEnabled -> "等待连接"
+          else -> "去开启"
+        },
+        onClick = if (p.accessibilityBound) null else onOpenAccessibility,
+      )
+      InsetDivider()
+      SettingRow(
+        "拍照搜题", Icons.Rounded.PhotoCamera, Color(0xFF71717C),
+        value = if (p.cameraGranted) "已允许" else "去授权",
+        onClick = if (p.cameraGranted) null else onRequestCamera,
+      )
+    }
+    Text(
+      "配置密钥后即可打字提问，截屏和拍照按需开启。",
+      Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+      style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Group("后台运行") {
+      SettingRow(
+        "服务通知", Icons.Rounded.Notifications, Color(0xFFEB4947),
+        value = if (p.notificationGranted) "已允许" else "去授权",
+        onClick = if (p.notificationGranted) null else onRequestNotification,
+      )
+      InsetDivider()
+      SettingRow(
+        "电池优化", Icons.Rounded.BatteryFull, Color(0xFF27B766),
+        value = if (p.ignoringBatteryOpt) "无限制" else "调整",
+        onClick = if (p.ignoringBatteryOpt) null else onRequestBatteryWhitelist,
+      )
+      InsetDivider()
+      DeviceGuide()
+    }
+    Spacer(Modifier.height(32.dp))
+  }
+
+  if (help) {
+    AlertDialog(
+      onDismissRequest = { help = false },
+      title = { Text("如何搜题") },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+          Text("1. 配置 DeepSeek API 密钥，允许显示悬浮窗，然后开启助手。")
+          Text("2. 在题目所在页面轻点悬浮球。输入问题，或用截屏按钮框选题目、用相机拍照。")
+          Text("3. 点向上箭头发送。提问和图片会发往设置中的接口，回答保存在本机。")
+          Text("长按快捷图标查看用途。「截屏直发」会立即发送整屏。换题时点清空图标，避免带上之前的对话。")
+        }
+      },
+      confirmButton = { TextButton(onClick = { help = false }) { Text("知道了") } },
+    )
   }
 }
 
 @Composable
-private fun PermissionRow(
-  title: String,
-  granted: Boolean,
-  actionLabel: String,
-  onAction: () -> Unit,
-) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
+private fun DeviceGuide() {
+  val context = LocalContext.current
+  var expanded by rememberSaveable { mutableStateOf(false) }
+  SettingRow(
+    "系统设置指引", Icons.Rounded.Tune, Color(0xFFF18C26),
+    onClick = { expanded = !expanded },
   ) {
     Icon(
-      imageVector = if (granted) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
-      contentDescription = null,
-      tint = if (granted) Color(0xFF16A34A) else Color(0xFFD97706),
-      modifier = Modifier.size(20.dp),
+      if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+      if (expanded) "收起" else "展开", tint = MaterialTheme.colorScheme.outline,
     )
-    Spacer(modifier = Modifier.width(8.dp))
-    Text(
-      text = title,
-      style = MaterialTheme.typography.bodyMedium,
-      modifier = Modifier.weight(1f),
-    )
-    if (!granted) {
-      Spacer(modifier = Modifier.width(8.dp))
-      OutlinedButton(onClick = onAction) {
-        Text(actionLabel, style = MaterialTheme.typography.labelMedium)
+  }
+  AnimatedVisibility(expanded) {
+    val brand = remember { OemHelper.detectBrand() }
+    val guide = remember(brand) { OemHelper.getChecklistFor(brand) }
+    val actions = remember(context, brand) { OemHelper.createSettingsIntents(context, brand) }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+      Text(guide.title, style = MaterialTheme.typography.titleMedium)
+      guide.steps.forEach {
+        Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
+      }
+      actions.forEach { action ->
+        TextButton(onClick = {
+          if (!OemHelper.launchFirstAvailable(context, action.candidateIntents)) {
+            Toast.makeText(context, "请在系统设置中手动打开", Toast.LENGTH_SHORT).show()
+          }
+        }) { Text(action.label) }
       }
     }
   }

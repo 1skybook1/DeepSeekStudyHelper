@@ -3,4 +3,26 @@
     <string name="app_name">手机搜题助手</string>
     <string name="accessibility_service_label">手机搜题助手 - 静默截屏服务</string>
     <string name="accessibility_service_description">仅用于点击悬浮窗截屏按钮时通过系统无障碍接口静默截取当前屏幕内容，不监听按键或读取界面隐私。</string>
+    <string name="action_flash">闪光灯</string>
+    <string name="action_shutter">拍照快门</string>
+    <string name="action_cancel">返回</string>
+    <string name="action_retake">重拍</string>
+    <string name="action_confirm">使用照片</string>
+    <string name="action_screenshot">截屏</string>
+    <string name="action_camera">拍照</string>
+    <string name="action_clear">清空对话</string>
+    <string name="action_minimize">最小化</string>
+    <string name="action_close">关闭悬浮窗</string>
+    <string name="action_toggle_crop">框选裁剪</string>
+    <string name="action_remove_image">移除图片</string>
+    <string name="action_stop">停止生成</string>
+    <string name="action_copy">复制回答</string>
+    <string name="action_send">发送</string>
+    <string name="prompt_hint">输入问题…</string>
+    <string name="thinking_closed">思考过程 ▸</string>
+    <string name="thinking_open">思考过程 ▾</string>
+    <string name="open_accessibility">去开启</string>
+    <string name="generating">正在生成回答…</string>
+    <string name="routed_model">已切换至 %1$s 解析图片</string>
+    <string name="expand_ball">展开搜题助手</string>
 </resources>

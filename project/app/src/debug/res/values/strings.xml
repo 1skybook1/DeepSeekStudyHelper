@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">搜题助手预览版</string>
+    <string name="accessibility_service_label">搜题助手预览版 - 静默截屏服务</string>
+</resources>

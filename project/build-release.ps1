@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$base = 'D:\Apps\DeepSeekStudyHelper'
+$base = Split-Path -Parent $PSScriptRoot
 $env:JAVA_HOME = "$base\toolchain\jdk"
 $env:ANDROID_HOME = "$base\toolchain\android-sdk"
 $env:ANDROID_SDK_ROOT = "$base\toolchain\android-sdk"
@@ -12,8 +12,10 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $apk = "$base\project\app\build\outputs\apk\release\app-release.apk"
     $dest = "$base\output\DeepSeekStudyHelper-release.apk"
+    New-Item -ItemType Directory -Path "$base\output" -Force | Out-Null
     Copy-Item -Path $apk -Destination $dest -Force
     & "$base\toolchain\android-sdk\build-tools\35.0.1\apksigner.bat" verify --verbose --print-certs $dest
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
     Pop-Location
 }

@@ -2,6 +2,8 @@ package com.deepseek.studyhelper.media
 
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -106,25 +108,21 @@ object ImageProcessor {
     dir: File,
     fileName: String,
     maxDim: Int = 360,
+    cropRect: NormalizedCropRect? = null,
   ): String {
-    if (!dir.exists()) {
-      dir.mkdirs()
-    }
-    val (targetW, targetH) = computeTargetDimensions(bitmap.width, bitmap.height, maxDim)
-    val thumb = if (targetW != bitmap.width || targetH != bitmap.height) {
-      Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
-    } else {
-      bitmap
-    }
+    if (!dir.exists()) dir.mkdirs()
+    val src = cropRect?.let { clampCropRect(it, bitmap.width, bitmap.height) }
+      ?: Rect(0, 0, bitmap.width, bitmap.height)
+    val (targetW, targetH) = computeTargetDimensions(src.width(), src.height(), maxDim)
+    val thumb = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
     val targetFile = File(dir, fileName)
     try {
+      Canvas(thumb).drawBitmap(bitmap, src, Rect(0, 0, targetW, targetH), Paint(Paint.FILTER_BITMAP_FLAG))
       FileOutputStream(targetFile).use { fos ->
-        thumb.compress(Bitmap.CompressFormat.JPEG, 80, fos)
+        check(thumb.compress(Bitmap.CompressFormat.JPEG, 80, fos))
       }
     } finally {
-      if (thumb !== bitmap && !thumb.isRecycled) {
-        thumb.recycle()
-      }
+      thumb.recycle()
     }
     return targetFile.absolutePath
   }

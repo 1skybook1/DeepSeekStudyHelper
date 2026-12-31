@@ -7,7 +7,9 @@ plugins {
   alias(libs.plugins.ksp)
 }
 
-val keystorePropertiesFile = file("../../keystore/keystore.properties")
+val keystorePropertiesFile = file(
+  providers.gradleProperty("studyHelperSigningConfig").orElse("../../keystore/keystore.properties").get()
+)
 val keystoreProperties = Properties().apply {
   if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { load(it) }
@@ -22,8 +24,8 @@ android {
     applicationId = "com.deepseek.studyhelper"
     minSdk = 30
     targetSdk = 35
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = 2
+    versionName = "1.1.0"
   }
 
   signingConfigs {
@@ -38,6 +40,10 @@ android {
   }
 
   buildTypes {
+    debug {
+      applicationIdSuffix = ".debug"
+      versionNameSuffix = "-preview"
+    }
     release {
       isMinifyEnabled = true
       isShrinkResources = true

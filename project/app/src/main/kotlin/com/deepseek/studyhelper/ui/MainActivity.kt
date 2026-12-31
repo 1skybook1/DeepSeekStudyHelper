@@ -1,8 +1,8 @@
 package com.deepseek.studyhelper.ui
 
-import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.Manifest
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,37 +16,38 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.deepseek.studyhelper.StudyHelperApp
 import com.deepseek.studyhelper.accessibility.ScreenCaptureAccessibilityService
 import com.deepseek.studyhelper.accessibility.ScreenshotCoordinator
 import com.deepseek.studyhelper.overlay.FloatingOverlayService
+import com.deepseek.studyhelper.StudyHelperApp
+import com.deepseek.studyhelper.ui.screens.ApiDialog
 import com.deepseek.studyhelper.ui.screens.DashboardScreen
 import com.deepseek.studyhelper.ui.screens.HistoryScreen
 import com.deepseek.studyhelper.ui.screens.PermissionSnapshot
 import com.deepseek.studyhelper.ui.screens.SettingsShortcutsScreen
+import com.deepseek.studyhelper.ui.screens.StudyTabs
 import com.deepseek.studyhelper.ui.theme.Theme
 
 class MainActivity : ComponentActivity() {
@@ -64,14 +65,15 @@ class MainActivity : ComponentActivity() {
         val context = LocalContext.current
         val lifecycleOwner = LocalLifecycleOwner.current
 
-        val settings by viewModel.settings.collectAsState()
-        val apiKey by viewModel.apiKey.collectAsState()
-        val history by viewModel.history.collectAsState()
-        val connectionState by viewModel.connectionState.collectAsState()
-        val isServiceRunning by FloatingOverlayService.isRunning.collectAsState()
-        val isAccessibilityBound by ScreenshotCoordinator.isServiceConnected.collectAsState()
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        val apiKey by viewModel.apiKey.collectAsStateWithLifecycle()
+        val history by viewModel.history.collectAsStateWithLifecycle()
+        val isServiceRunning by FloatingOverlayService.isRunning.collectAsStateWithLifecycle()
+        val isAccessibilityBound by ScreenshotCoordinator.isServiceConnected.collectAsStateWithLifecycle()
 
-        var selectedTab by remember { mutableIntStateOf(0) }
+        var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+        val pages = rememberSaveableStateHolder()
+        var showApi by remember { mutableStateOf(false) }
         var permSnapshot by remember {
           mutableStateOf(readPermissions(isAccessibilityBound, apiKey.isNotBlank()))
         }
@@ -98,78 +100,74 @@ class MainActivity : ComponentActivity() {
           onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
         }
 
-        Scaffold(
-          bottomBar = {
-            NavigationBar {
-              NavigationBarItem(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                icon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
-                label = { Text("控制台") },
-              )
-              NavigationBarItem(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                icon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                label = { Text("设置与快捷") },
-              )
-              NavigationBarItem(
-                selected = selectedTab == 2,
-                onClick = { selectedTab = 2 },
-                icon = { Icon(Icons.Default.History, contentDescription = null) },
-                label = { Text("历史记录") },
-              )
-            }
-          }
-        ) { innerPadding ->
-          Box(modifier = Modifier.padding(innerPadding)) {
-            when (selectedTab) {
-              0 -> DashboardScreen(
-                isServiceRunning = isServiceRunning,
-                permissions = permSnapshot,
-                onToggleService = {
-                  if (isServiceRunning) {
-                    FloatingOverlayService.stop(context)
-                  } else {
-                    if (!Settings.canDrawOverlays(context)) {
-                      Toast.makeText(context, "请先开启「悬浮窗权限」", Toast.LENGTH_SHORT).show()
-                      openOverlayPermission()
-                    } else {
-                      FloatingOverlayService.start(context)
-                    }
-                  }
-                },
-                onRequestOverlay = { openOverlayPermission() },
-                onOpenAccessibility = {
-                  runCatching {
-                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                  }
-                },
-                onRequestCamera = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
-                onRequestNotification = {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                  }
-                },
-                onRequestBatteryWhitelist = { openBatteryWhitelist() },
-                onJumpToSettings = { selectedTab = 1 },
-              )
-              1 -> SettingsShortcutsScreen(
-                settings = settings,
-                savedApiKey = apiKey,
-                connectionState = connectionState,
-                onSaveApiKey = viewModel::saveApiKey,
-                onTestConnection = viewModel::testApiConnection,
-                onUpdateSettings = viewModel::updateSettings,
-                onUpsertShortcut = viewModel::upsertShortcut,
-                onMoveShortcut = viewModel::moveShortcut,
-                onDeleteShortcut = viewModel::deleteShortcut,
-              )
-              2 -> HistoryScreen(
-                items = history,
-                onDeleteItem = viewModel::deleteHistory,
-                onClearAll = viewModel::clearHistory,
-              )
+        if (showApi) {
+          ApiDialog(
+            savedKey = apiKey,
+            savedBase = settings.baseUrl,
+            test = viewModel::testApiConnection,
+            dismiss = { showApi = false },
+            save = { key, base ->
+              viewModel.saveApiKey(key)
+              viewModel.updateSettings { it.copy(baseUrl = base) }
+              showApi = false
+            },
+          )
+        }
+
+        Scaffold(bottomBar = { StudyTabs(selectedTab) { selectedTab = it } }) { padding ->
+          Box(
+            Modifier.fillMaxSize().padding(padding).imePadding(),
+            contentAlignment = Alignment.TopCenter,
+          ) {
+            Box(Modifier.widthIn(max = 620.dp)) {
+              pages.SaveableStateProvider(selectedTab) {
+                when (selectedTab) {
+                  0 -> DashboardScreen(
+                    isServiceRunning = isServiceRunning,
+                    permissions = permSnapshot,
+                    onToggleService = {
+                      if (isServiceRunning) {
+                        FloatingOverlayService.stop(context)
+                      } else {
+                        if (!Settings.canDrawOverlays(context)) {
+                          Toast.makeText(context, "请先开启「悬浮窗权限」", Toast.LENGTH_SHORT).show()
+                          openOverlayPermission()
+                        } else {
+                          FloatingOverlayService.start(context)
+                        }
+                      }
+                    },
+                    onRequestOverlay = { openOverlayPermission() },
+                    onOpenAccessibility = {
+                      runCatching {
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                      }
+                    },
+                    onRequestCamera = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
+                    onRequestNotification = {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                      }
+                    },
+                    onRequestBatteryWhitelist = { openBatteryWhitelist() },
+                    onJumpToSettings = { showApi = true },
+                  )
+                  1 -> SettingsShortcutsScreen(
+                    settings = settings,
+                    hasApiKey = apiKey.isNotBlank(),
+                    onOpenApi = { showApi = true },
+                    onUpdateSettings = viewModel::updateSettings,
+                    onUpsertShortcut = viewModel::upsertShortcut,
+                    onMoveShortcut = viewModel::moveShortcut,
+                    onDeleteShortcut = viewModel::deleteShortcut,
+                  )
+                  2 -> HistoryScreen(
+                    items = history,
+                    onDeleteItem = viewModel::deleteHistory,
+                    onClearAll = viewModel::clearHistory,
+                  )
+                }
+              }
             }
           }
         }

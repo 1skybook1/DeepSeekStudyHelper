@@ -39,6 +39,7 @@ class TranslucentCameraActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     binding = ActivityTranslucentCameraBinding.inflate(layoutInflater)
     setContentView(binding.root)
+    (binding.fallbackPreviewView.parent as View).clipToOutline = true
 
     cameraController = OverlayCameraController(this, this)
 

@@ -4,16 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.deepseek.studyhelper.AppContainer
-import com.deepseek.studyhelper.data.SettingsRepository
 import com.deepseek.studyhelper.data.history.HistoryEntity
 import com.deepseek.studyhelper.data.history.HistoryRepository
 import com.deepseek.studyhelper.data.model.AppSettings
 import com.deepseek.studyhelper.data.model.PanelShortcut
+import com.deepseek.studyhelper.data.SettingsRepository
 import com.deepseek.studyhelper.network.DeepSeekApiClient
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -42,13 +40,6 @@ object ShortcutListEditor {
   }
 }
 
-sealed interface ConnectionTestState {
-  data object Idle : ConnectionTestState
-  data object Testing : ConnectionTestState
-  data class Success(val message: String) : ConnectionTestState
-  data class Failure(val message: String) : ConnectionTestState
-}
-
 class MainViewModel(
   private val settingsRepository: SettingsRepository,
   private val historyRepository: HistoryRepository,
@@ -61,24 +52,10 @@ class MainViewModel(
   val history: StateFlow<List<HistoryEntity>> = historyRepository.observeAll()
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-  private val _connectionState = MutableStateFlow<ConnectionTestState>(ConnectionTestState.Idle)
-  val connectionState: StateFlow<ConnectionTestState> = _connectionState.asStateFlow()
+  fun saveApiKey(key: String) = settingsRepository.saveApiKey(key)
 
-  fun saveApiKey(key: String) {
-    settingsRepository.saveApiKey(key)
-    _connectionState.value = ConnectionTestState.Idle
-  }
-
-  fun testApiConnection(baseUrl: String, key: String) {
-    viewModelScope.launch {
-      _connectionState.value = ConnectionTestState.Testing
-      val result = apiClient.testConnection(baseUrl, key)
-      _connectionState.value = result.fold(
-        onSuccess = { ConnectionTestState.Success("连接成功，API Key 与接口地址可用。") },
-        onFailure = { ConnectionTestState.Failure(it.message ?: "连接失败") },
-      )
-    }
-  }
+  suspend fun testApiConnection(baseUrl: String, key: String): Result<Unit> =
+    apiClient.testConnection(baseUrl, key)
 
   fun updateSettings(transform: (AppSettings) -> AppSettings) {
     settingsRepository.updateSettings(transform)

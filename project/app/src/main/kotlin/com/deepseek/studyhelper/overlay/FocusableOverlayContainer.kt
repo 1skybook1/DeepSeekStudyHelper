@@ -24,11 +24,11 @@ class FocusableOverlayContainer @JvmOverloads constructor(
     return super.dispatchKeyEvent(event)
   }
 
-  override fun onTouchEvent(event: MotionEvent): Boolean {
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
     if (event.action == MotionEvent.ACTION_OUTSIDE) {
       onOutsideTouch?.invoke()
     }
-    return super.onTouchEvent(event)
+    return super.dispatchTouchEvent(event)
   }
 }
 
@@ -37,10 +37,14 @@ class MaxHeightScrollView @JvmOverloads constructor(
   attrs: AttributeSet? = null,
 ) : NestedScrollView(context, attrs) {
 
-  var maxHeightPx: Int = (220f * resources.displayMetrics.density).toInt()
+  var maxHeightPx: Int = with(resources.displayMetrics) {
+    minOf(392f * density, heightPixels * 0.51f).toInt()
+  }
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-    val maxSpec = MeasureSpec.makeMeasureSpec(maxHeightPx, MeasureSpec.AT_MOST)
+    val limit = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) maxHeightPx
+      else minOf(maxHeightPx, MeasureSpec.getSize(heightMeasureSpec))
+    val maxSpec = MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST)
     super.onMeasure(widthMeasureSpec, maxSpec)
   }
 }

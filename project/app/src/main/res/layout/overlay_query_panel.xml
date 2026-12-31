@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.deepseek.studyhelper.overlay.FocusableOverlayContainer xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/overlay_panel_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_overlay_panel"
     android:elevation="12dp"
-    android:padding="10dp">
+    android:paddingHorizontal="12dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -16,48 +19,52 @@
         <LinearLayout
             android:id="@+id/panel_top_bar"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="44dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <ImageView
+            <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/panel_drag_handle"
                 android:layout_width="28dp"
                 android:layout_height="36dp"
                 android:contentDescription="@null"
                 android:padding="4dp"
+                app:tint="@color/panel_muted"
                 android:src="@drawable/ic_action_drag" />
 
-            <ImageButton
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/btn_screenshot"
-                android:layout_width="38dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/bg_icon_chip"
-                android:contentDescription="截屏"
-                android:padding="8dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_screenshot"
+                android:tooltipText="@string/action_screenshot"
+                app:tint="@color/panel_accent"
+                android:padding="10dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_action_screenshot" />
 
-            <ImageButton
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/btn_camera"
-                android:layout_width="38dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_icon_chip"
-                android:contentDescription="拍照"
-                android:padding="8dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_camera"
+                android:tooltipText="@string/action_camera"
+                app:tint="@color/panel_accent"
+                android:padding="10dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_action_camera" />
 
-            <ImageButton
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/btn_clear"
-                android:layout_width="38dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_icon_chip"
-                android:contentDescription="清空对话"
-                android:padding="8dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_clear"
+                android:tooltipText="@string/action_clear"
+                app:tint="@color/panel_muted"
+                android:padding="10dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_action_clear" />
 
@@ -66,215 +73,35 @@
                 android:layout_height="1dp"
                 android:layout_weight="1" />
 
-            <ImageButton
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/btn_minimize"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:background="@drawable/bg_icon_chip"
-                android:contentDescription="最小化"
-                android:padding="8dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_minimize"
+                android:tooltipText="@string/action_minimize"
+                app:tint="@color/panel_muted"
+                android:padding="10dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_action_minimize" />
 
-            <ImageButton
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/btn_close"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_icon_chip"
-                android:contentDescription="关闭悬浮窗"
-                android:padding="8dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_close"
+                android:tooltipText="@string/action_close"
+                app:tint="@color/panel_muted"
+                android:padding="10dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_action_close" />
         </LinearLayout>
 
-        <!-- Image preview + interactive region crop area -->
-        <FrameLayout
-            android:id="@+id/image_preview_container"
-            android:layout_width="match_parent"
-            android:layout_height="180dp"
-            android:layout_marginTop="8dp"
-            android:background="#FF0B1120"
-            android:visibility="gone">
-
-            <com.deepseek.studyhelper.overlay.RegionCropView
-                android:id="@+id/region_crop_view"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|end"
-                android:layout_margin="6dp"
-                android:orientation="horizontal">
-
-                <ImageButton
-                    android:id="@+id/btn_toggle_crop"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_icon_chip"
-                    android:contentDescription="框选裁剪"
-                    android:padding="7dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_action_crop" />
-
-                <ImageButton
-                    android:id="@+id/btn_remove_image"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/bg_icon_chip"
-                    android:contentDescription="移除图片"
-                    android:padding="7dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_action_close" />
-            </LinearLayout>
-        </FrameLayout>
-
-        <!-- Inline rear camera container (no front/back switch) -->
-        <LinearLayout
-            android:id="@+id/camera_container"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="220dp"
-                android:background="#FF000000">
-
-                <androidx.camera.view.PreviewView
-                    android:id="@+id/overlay_camera_preview"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent" />
-
-                <ImageView
-                    android:id="@+id/overlay_camera_review_img"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="@null"
-                    android:scaleType="fitCenter"
-                    android:visibility="gone" />
-            </FrameLayout>
-
-            <LinearLayout
-                android:id="@+id/camera_live_bar"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <ImageButton
-                    android:id="@+id/btn_cam_flash"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/bg_icon_chip"
-                    android:contentDescription="闪光灯"
-                    android:padding="9dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_action_flash_off" />
-
-                <ImageButton
-                    android:id="@+id/btn_cam_shutter"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_marginHorizontal="24dp"
-                    android:background="@android:color/transparent"
-                    android:contentDescription="拍照快门"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_action_shutter" />
-
-                <ImageButton
-                    android:id="@+id/btn_cam_cancel"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/bg_icon_chip"
-                    android:contentDescription="返回"
-                    android:padding="9dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_action_back" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/camera_review_bar"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:orientation="horizontal"
-                android:visibility="gone">
-
-                <ImageButton
-                    android:id="@+id/btn_cam_retake"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:layout_marginEnd="28dp"
-                    android:background="@drawable/bg_icon_chip"
-                    android:contentDescription="重拍"
-                    android:padding="10dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_action_retake" />
-
-                <ImageButton
-                    android:id="@+id/btn_cam_confirm"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:background="@drawable/bg_floating_ball"
-                    android:contentDescription="使用照片"
-                    android:padding="10dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_shortcut_quiz" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Status notice / routed model micro badge -->
-        <LinearLayout
-            android:id="@+id/notice_container"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/tv_notice"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textColor="#FBBF24"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/btn_open_accessibility"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/bg_icon_chip"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="4dp"
-                android:text="去开启"
-                android:textColor="#60A5FA"
-                android:textSize="12sp"
-                android:visibility="gone" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/tv_routed_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="#94A3B8"
-            android:textSize="10sp"
-            android:visibility="gone" />
-
         <!-- Scrollable streaming response area -->
         <com.deepseek.studyhelper.overlay.MaxHeightScrollView
             android:id="@+id/response_scroll"
+            android:overScrollMode="ifContentScrolls"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp">
@@ -283,6 +110,204 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+
+                <!-- Image preview + interactive region crop area -->
+                <FrameLayout
+                    android:id="@+id/image_preview_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="220dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_viewfinder"
+                    android:visibility="gone">
+
+                    <com.deepseek.studyhelper.overlay.RegionCropView
+                        android:id="@+id/region_crop_view"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top|end"
+                        android:layout_margin="6dp"
+                        android:orientation="horizontal">
+
+                        <androidx.appcompat.widget.AppCompatImageButton
+                            android:id="@+id/btn_toggle_crop"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:background="@drawable/bg_icon_chip"
+                            android:contentDescription="@string/action_toggle_crop"
+                            android:tooltipText="@string/action_toggle_crop"
+                            app:tint="@color/panel_text"
+                            android:padding="11dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_action_crop" />
+
+                        <androidx.appcompat.widget.AppCompatImageButton
+                            android:id="@+id/btn_remove_image"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="6dp"
+                            android:background="@drawable/bg_icon_chip"
+                            android:contentDescription="@string/action_remove_image"
+                            android:tooltipText="@string/action_remove_image"
+                            app:tint="@color/panel_text"
+                            android:padding="11dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_action_close" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <!-- Inline rear camera container (no front/back switch) -->
+                <LinearLayout
+                    android:id="@+id/camera_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="220dp"
+                        android:background="@drawable/bg_viewfinder">
+
+                        <androidx.camera.view.PreviewView
+                            android:id="@+id/overlay_camera_preview"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+
+                        <ImageView
+                            android:id="@+id/overlay_camera_review_img"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@null"
+                            android:scaleType="fitCenter"
+                            android:visibility="gone" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:id="@+id/camera_live_bar"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <androidx.appcompat.widget.AppCompatImageButton
+                            android:id="@+id/btn_cam_flash"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:background="@drawable/bg_icon_chip"
+                            android:contentDescription="@string/action_flash"
+                            android:tooltipText="@string/action_flash"
+                            app:tint="@color/panel_muted"
+                            android:padding="11dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_action_flash_off" />
+
+                        <androidx.appcompat.widget.AppCompatImageButton
+                            android:id="@+id/btn_cam_shutter"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_marginHorizontal="24dp"
+                            android:background="@android:color/transparent"
+                            android:contentDescription="@string/action_shutter"
+                            android:tooltipText="@string/action_shutter"
+                            app:tint="@color/panel_text"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_action_shutter" />
+
+                        <androidx.appcompat.widget.AppCompatImageButton
+                            android:id="@+id/btn_cam_cancel"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:background="@drawable/bg_icon_chip"
+                            android:contentDescription="@string/action_cancel"
+                            android:tooltipText="@string/action_cancel"
+                            app:tint="@color/panel_muted"
+                            android:padding="11dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_action_back" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/camera_review_bar"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <androidx.appcompat.widget.AppCompatImageButton
+                            android:id="@+id/btn_cam_retake"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:layout_marginEnd="28dp"
+                            android:background="@drawable/bg_icon_chip"
+                            android:contentDescription="@string/action_retake"
+                            android:tooltipText="@string/action_retake"
+                            app:tint="@color/panel_muted"
+                            android:padding="11dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_action_retake" />
+
+                        <androidx.appcompat.widget.AppCompatImageButton
+                            android:id="@+id/btn_cam_confirm"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:background="@drawable/bg_floating_ball"
+                            android:contentDescription="@string/action_confirm"
+                            android:tooltipText="@string/action_confirm"
+                            app:tint="@android:color/white"
+                            android:padding="11dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_shortcut_quiz" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Status notice / routed model micro badge -->
+                <LinearLayout
+                    android:id="@+id/notice_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tv_notice"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="@color/panel_warning"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/btn_open_accessibility"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_icon_chip"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:text="@string/open_accessibility"
+                        android:textColor="@color/panel_accent"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tv_routed_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/panel_muted"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
 
                 <LinearLayout
                     android:id="@+id/thinking_header"
@@ -297,18 +322,18 @@
                         android:id="@+id/tv_thinking_toggle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="思考过程 ▸"
-                        android:textColor="#CBD5E1"
-                        android:textSize="11sp" />
+                        android:text="@string/thinking_closed"
+                        android:textColor="@color/panel_accent"
+                        android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/tv_thinking_content"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:textColor="#94A3B8"
+                        android:textColor="@color/panel_muted"
                         android:textIsSelectable="true"
-                        android:textSize="12sp"
+                        android:textSize="13sp"
                         android:visibility="gone" />
                 </LinearLayout>
 
@@ -317,65 +342,83 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
+                    android:paddingHorizontal="5dp"
+                    android:paddingVertical="6dp"
                     android:lineSpacingMultiplier="1.2"
-                    android:textColor="#F1F5F9"
+                    android:textColor="@color/panel_text"
                     android:textIsSelectable="true"
-                    android:textSize="13sp"
+                    android:textSize="15sp"
                     android:visibility="gone" />
 
-                <LinearLayout
-                    android:id="@+id/response_actions_bar"
-                    android:layout_width="match_parent"
-                    android:layout_height="30dp"
-                    android:layout_marginTop="4dp"
-                    android:gravity="end|center_vertical"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
-
-                    <ImageButton
-                        android:id="@+id/btn_stop"
-                        android:layout_width="28dp"
-                        android:layout_height="28dp"
-                        android:background="@drawable/bg_icon_chip"
-                        android:contentDescription="停止生成"
-                        android:padding="6dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_action_stop"
-                        android:visibility="gone" />
-
-                    <ImageButton
-                        android:id="@+id/btn_copy"
-                        android:layout_width="28dp"
-                        android:layout_height="28dp"
-                        android:layout_marginStart="6dp"
-                        android:background="@drawable/bg_icon_chip"
-                        android:contentDescription="复制回答"
-                        android:padding="6dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_action_copy"
-                        android:visibility="gone" />
-                </LinearLayout>
             </LinearLayout>
         </com.deepseek.studyhelper.overlay.MaxHeightScrollView>
 
-        <!-- Custom pure icon-only shortcut strip configured in Main App Settings -->
-        <HorizontalScrollView
-            android:id="@+id/shortcut_scroll"
+        <LinearLayout
+            android:id="@+id/tools_row"
+            android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:scrollbars="none">
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- Custom pure icon-only shortcut strip configured in Main App Settings -->
+            <HorizontalScrollView
+                android:id="@+id/shortcut_scroll"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/shortcut_icon_container"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
 
             <LinearLayout
-                android:id="@+id/shortcut_icon_container"
+                android:id="@+id/response_actions_bar"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:gravity="end|center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/btn_stop"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_icon_chip"
+                    android:contentDescription="@string/action_stop"
+                    android:tooltipText="@string/action_stop"
+                    app:tint="@color/panel_warning"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_action_stop"
+                    android:visibility="gone" />
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/btn_copy"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_icon_chip"
+                    android:contentDescription="@string/action_copy"
+                    android:tooltipText="@string/action_copy"
+                    app:tint="@color/panel_accent"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_action_copy"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
 
         <!-- Input row -->
         <LinearLayout
+            android:id="@+id/prompt_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
@@ -385,25 +428,30 @@
             <EditText
                 android:id="@+id/et_prompt"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:layout_height="wrap_content"
+                android:minHeight="44dp"
+                android:paddingVertical="9dp"
+                android:importantForAutofill="no"
                 android:layout_weight="1"
                 android:background="@drawable/bg_input_box"
-                android:hint="输入文字提问..."
+                android:hint="@string/prompt_hint"
                 android:imeOptions="actionSend"
                 android:inputType="textMultiLine"
                 android:maxLines="3"
                 android:paddingHorizontal="12dp"
-                android:textColor="#F8FAFC"
-                android:textColorHint="#64748B"
-                android:textSize="13sp" />
+                android:textColor="@color/panel_text"
+                android:textColorHint="@color/panel_muted"
+                android:textSize="15sp" />
 
-            <ImageButton
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/btn_send"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_floating_ball"
-                android:contentDescription="发送"
+                android:contentDescription="@string/action_send"
+                android:tooltipText="@string/action_send"
+                app:tint="@android:color/white"
                 android:padding="10dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_action_send" />

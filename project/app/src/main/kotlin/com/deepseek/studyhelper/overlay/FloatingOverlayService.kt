@@ -142,12 +142,13 @@ class FloatingOverlayService : Service() {
       streamChat = { settings, apiKey, turns ->
         container.deepSeekApiClient.streamChat(settings, apiKey, turns)
       },
-      onSaveHistory = { prompt, model, bitmap, reasoning, answer ->
+      onSaveHistory = { prompt, model, bitmap, cropRect, reasoning, answer ->
         val thumbPath = bitmap?.let {
           withContext(Dispatchers.IO) {
             runCatching {
               ImageProcessor.saveThumbnail(
                 bitmap = it,
+                cropRect = cropRect,
                 dir = container.thumbnailDir,
                 fileName = "thumb_${System.currentTimeMillis()}.jpg",
               )
@@ -170,7 +171,6 @@ class FloatingOverlayService : Service() {
     initViews()
     registerStopReceiver()
     observeState()
-    _isRunning.value = true
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -189,6 +189,7 @@ class FloatingOverlayService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
+    _isRunning.value = true
     showBallOrPanel(sessionController.uiState.value.mode)
     return START_NOT_STICKY
   }
@@ -298,7 +299,7 @@ class FloatingOverlayService : Service() {
   @SuppressLint("ClickableViewAccessibility")
   private fun initViews() {
     val dm = resources.displayMetrics
-    val ballSizePx = (46f * dm.density).toInt()
+    val ballSizePx = (48f * dm.density).toInt()
     lastBallX = dm.widthPixels - ballSizePx
     lastBallY = (dm.heightPixels * 0.35f).toInt()
 
@@ -322,7 +323,8 @@ class FloatingOverlayService : Service() {
     var ballStartY = 0
     var ballMoved = false
 
-    ballBinding.floatingBallRoot.setOnTouchListener { _, event ->
+    ballBinding.floatingBallRoot.setOnClickListener { sessionController.expandPanel() }
+    ballBinding.floatingBallRoot.setOnTouchListener { view, event ->
       when (event.actionMasked) {
         MotionEvent.ACTION_DOWN -> {
           ballDownRawX = event.rawX
@@ -345,7 +347,7 @@ class FloatingOverlayService : Service() {
         }
         MotionEvent.ACTION_UP -> {
           if (!ballMoved) {
-            sessionController.expandPanel()
+            view.performClick()
           } else {
             val mid = dm.widthPixels / 2
             ballParams.x = if (ballParams.x + ballSizePx / 2 < mid) 0 else dm.widthPixels - ballSizePx
@@ -359,8 +361,10 @@ class FloatingOverlayService : Service() {
       }
     }
 
-    val panelWidth = (dm.widthPixels * 0.88f).toInt()
+    val panelWidth = minOf(dm.widthPixels - (24 * dm.density).toInt(), (430 * dm.density).toInt())
     panelBinding = OverlayQueryPanelBinding.inflate(themedInflater)
+    panelBinding.imagePreviewContainer.clipToOutline = true
+    (panelBinding.overlayCameraPreview.parent as View).clipToOutline = true
     panelParams = WindowManager.LayoutParams(
       panelWidth,
       WindowManager.LayoutParams.WRAP_CONTENT,
@@ -371,6 +375,16 @@ class FloatingOverlayService : Service() {
       gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
       y = (dm.heightPixels * 0.14f).toInt()
       softInputMode = focusController.currentSoftInputMode()
+    }
+
+    panelBinding.root.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom ->
+      if (panelAttached && bottom != oldBottom) {
+        val maxY = (dm.heightPixels - panelBinding.root.height - (24 * dm.density).toInt()).coerceAtLeast(0)
+        if (panelParams.y > maxY) {
+          panelParams.y = maxY
+          runCatching { windowManager.updateViewLayout(panelBinding.root, panelParams) }
+        }
+      }
     }
 
     // Panel drag via handle/top bar
@@ -390,8 +404,10 @@ class FloatingOverlayService : Service() {
         MotionEvent.ACTION_MOVE -> {
           val dx = (event.rawX - pDownRawX).toInt()
           val dy = (event.rawY - pDownRawY).toInt()
-          panelParams.x = pStartX + dx
-          panelParams.y = (pStartY + dy).coerceIn(40, dm.heightPixels - 180)
+          val halfMargin = ((dm.widthPixels - panelParams.width) / 2).coerceAtLeast(0)
+          panelParams.x = (pStartX + dx).coerceIn(-halfMargin, halfMargin)
+          val remaining = (dm.heightPixels - panelBinding.root.height).coerceAtLeast(0)
+          panelParams.y = (pStartY + dy).coerceIn(0, remaining)
           if (panelAttached) windowManager.updateViewLayout(panelBinding.root, panelParams)
           true
         }
@@ -572,10 +588,10 @@ class FloatingOverlayService : Service() {
       panelBinding.shortcutScroll.visibility = View.GONE
       return
     }
-    panelBinding.shortcutScroll.visibility = View.VISIBLE
+    panelBinding.shortcutScroll.visibility = if (sessionController.uiState.value.isStreaming) View.INVISIBLE else View.VISIBLE
     val dm = resources.displayMetrics
-    val sizePx = (36f * dm.density).toInt()
-    val padPx = (8f * dm.density).toInt()
+    val sizePx = (44f * dm.density).toInt()
+    val padPx = (11f * dm.density).toInt()
     val marginPx = (6f * dm.density).toInt()
 
     shortcuts.forEach { shortcut ->
@@ -588,6 +604,7 @@ class FloatingOverlayService : Service() {
         setPadding(padPx, padPx, padPx, padPx)
         scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
         setImageResource(meta.drawableRes)
+        setColorFilter(context.getColor(R.color.panel_accent))
         contentDescription = shortcut.settingName
         tooltipText = shortcut.settingName
         setOnClickListener {
@@ -600,6 +617,25 @@ class FloatingOverlayService : Service() {
   }
 
   private fun renderPanelState(state: OverlayUiState) {
+    val cameraMode = state.mode == OverlayDisplayMode.CAMERA_PREVIEW || state.mode == OverlayDisplayMode.CAMERA_REVIEW
+    val ready = !state.isStreaming && !cameraMode
+    panelBinding.promptRow.visibility = if (cameraMode) View.GONE else View.VISIBLE
+    panelBinding.toolsRow.visibility = if (cameraMode) View.GONE else View.VISIBLE
+    panelBinding.btnSend.isEnabled = ready && (state.draftText.isNotBlank() || state.pendingImage != null)
+    panelBinding.btnSend.alpha = if (panelBinding.btnSend.isEnabled) 1f else 0.38f
+    for (button in listOf(panelBinding.btnCamera, panelBinding.btnScreenshot)) {
+      button.isEnabled = ready
+      button.alpha = if (ready) 1f else 0.38f
+    }
+    panelBinding.shortcutScroll.visibility = when {
+      panelBinding.shortcutIconContainer.childCount == 0 -> View.GONE
+      ready -> View.VISIBLE
+      else -> View.INVISIBLE
+    }
+    if (cameraMode || (state.isStreaming && panelBinding.btnStop.visibility != View.VISIBLE)) {
+      panelBinding.responseScroll.scrollTo(0, 0)
+    }
+
     // Draft text sync
     if (panelBinding.etPrompt.text.toString() != state.draftText) {
       isUpdatingDraftFromState = true
@@ -635,9 +671,10 @@ class FloatingOverlayService : Service() {
         unbindInlineCameraIfNeeded()
 
         val img = state.pendingImage
-        if (img != null && state.mode == OverlayDisplayMode.PANEL) {
+        if (img != null && state.mode == OverlayDisplayMode.PANEL && !state.isStreaming) {
           panelBinding.imagePreviewContainer.visibility = View.VISIBLE
           if (panelBinding.regionCropView.bitmap !== img) {
+            panelBinding.responseScroll.scrollTo(0, 0)
             panelBinding.regionCropView.bitmap = img
           }
           panelBinding.regionCropView.cropEnabled = state.cropEnabled
@@ -648,6 +685,14 @@ class FloatingOverlayService : Service() {
           panelBinding.regionCropView.bitmap = null
         }
       }
+    }
+
+    if (cameraMode) {
+      panelBinding.noticeContainer.visibility = View.GONE
+      panelBinding.tvRoutedBadge.visibility = View.GONE
+      panelBinding.thinkingHeader.visibility = View.GONE
+      panelBinding.tvAnswer.visibility = View.GONE
+      return
     }
 
     // Notices
@@ -662,7 +707,7 @@ class FloatingOverlayService : Service() {
 
     if (!state.routedModelBadge.isNullOrBlank()) {
       panelBinding.tvRoutedBadge.visibility = View.VISIBLE
-      panelBinding.tvRoutedBadge.text = "已自动切换 ${state.routedModelBadge} 解析图片"
+      panelBinding.tvRoutedBadge.text = getString(R.string.routed_model, state.routedModelBadge)
     } else {
       panelBinding.tvRoutedBadge.visibility = View.GONE
     }
@@ -673,7 +718,7 @@ class FloatingOverlayService : Service() {
     if (state.thinkingText.isNotEmpty()) {
       panelBinding.thinkingHeader.visibility = View.VISIBLE
       panelBinding.tvThinkingToggle.text =
-        if (state.thinkingExpanded) "思考过程 ▾" else "思考过程 ▸"
+        getString(if (state.thinkingExpanded) R.string.thinking_open else R.string.thinking_closed)
       panelBinding.tvThinkingContent.visibility =
         if (state.thinkingExpanded) View.VISIBLE else View.GONE
       if (state.thinkingExpanded && (shouldFlushText || lastRenderedThinking != state.thinkingText)) {
@@ -697,7 +742,7 @@ class FloatingOverlayService : Service() {
       }
     } else if (state.isStreaming) {
       panelBinding.tvAnswer.visibility = View.VISIBLE
-      panelBinding.tvAnswer.text = "正在思考与生成回答..."
+      panelBinding.tvAnswer.setText(R.string.generating)
       lastRenderedAnswer = ""
     } else {
       panelBinding.tvAnswer.visibility = View.GONE
@@ -795,14 +840,14 @@ class FloatingOverlayService : Service() {
   }
 
   private fun showBallOrPanel(mode: OverlayDisplayMode) {
-    if (awaitingFallbackCamera) return
+    if (awaitingFallbackCamera || !isForegroundPromoted) return
     if (mode == OverlayDisplayMode.BALL) {
       removePanelIfAttached()
       if (!ballAttached) {
         runCatching {
           windowManager.addView(ballBinding.root, ballParams)
           ballAttached = true
-        }
+        }.onFailure { onWindowFailure() }
       }
     } else {
       removeBallIfAttached()
@@ -810,9 +855,15 @@ class FloatingOverlayService : Service() {
         runCatching {
           windowManager.addView(panelBinding.root, panelParams)
           panelAttached = true
-        }
+        }.onFailure { onWindowFailure() }
       }
     }
+  }
+
+  private fun onWindowFailure() {
+    _isRunning.value = false
+    Toast.makeText(this, "无法显示悬浮窗，请检查悬浮窗权限。", Toast.LENGTH_LONG).show()
+    stopSelf()
   }
 
   private fun removeBallIfAttached() {

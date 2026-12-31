@@ -2,6 +2,12 @@ package com.deepseek.studyhelper.media
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import org.robolectric.annotation.GraphicsMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,5 +60,24 @@ class ImageProcessorTest {
 
     assertTrue(dataUrl.startsWith("data:image/jpeg;base64,"))
     assertTrue(dataUrl.length > 50)
+  }
+
+  @get:Rule val temp = TemporaryFolder()
+
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Test
+  fun historyThumbnailContainsOnlyTheSelectedPixels() {
+    val image = Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888)
+    image.eraseColor(Color.RED)
+    Canvas(image).drawRect(100f, 0f, 200f, 100f, Paint().apply { color = Color.BLUE })
+    val path = ImageProcessor.saveThumbnail(
+      image, temp.root, "crop.jpg", cropRect = NormalizedCropRect(0.5f, 0f, 1f, 1f),
+    )
+    val thumb = BitmapFactory.decodeFile(path)
+    assertEquals(100, thumb.width)
+    assertEquals(100, thumb.height)
+    assertTrue(Color.blue(thumb.getPixel(5, 50)) > 240)
+    assertTrue(Color.red(thumb.getPixel(5, 50)) < 15)
+    assertTrue(!image.isRecycled)
   }
 }

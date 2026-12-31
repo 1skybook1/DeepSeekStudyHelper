@@ -6,6 +6,7 @@ import org.junit.Test
 class SmokeTest {
   @Test
   fun applicationIdMatchesExpected() {
-    assertEquals("com.deepseek.studyhelper", BuildConfig.APPLICATION_ID)
+    val expected = if (BuildConfig.DEBUG) "com.deepseek.studyhelper.debug" else "com.deepseek.studyhelper"
+    assertEquals(expected, BuildConfig.APPLICATION_ID)
   }
 }

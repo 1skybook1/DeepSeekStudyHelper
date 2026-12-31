@@ -1,5 +1,33 @@
 # Changelog / 版本说明
 
+## v1.1.0 · 2026-12-31
+
+### 简体中文
+
+**升级**　支持 Android 11 及以上版本。从 [GitHub Releases](https://github.com/1skybook1/DeepSeekStudyHelper/releases/tag/v1.1.0) 下载 `DeepSeekStudyHelper-release.apk`，直接在仓库 v1.0.0 上安装即可。请保留旧应用，卸载会清除本地数据。
+
+- **首页与悬浮窗**　首页集中显示悬浮助手状态和常用权限。大标题、圆角分组、浅色和深色配色贯穿主应用与悬浮面板。长回答滚动时，停止和复制按钮仍在工具栏。
+- **设置**　点「DeepSeek API」即可测试连接，只有点「保存」才会更新配置。自定义地址需使用 HTTPS。快捷指令支持点按编辑、菜单排序和删除确认。
+- **历史记录**　在最近 100 条本地问答中搜索题目或回答。展开记录可以复制回答、查看思考过程或删除该条。
+- **可靠性**　修复文字快捷指令忽略输入内容、重复点按导致重复请求、断流后误存残缺回答等问题。发送失败或停止生成时，若未输入新内容，会恢复原问题。
+- **图片与隐私**　新建快捷指令默认先框选。框选后的新记录只保存选区缩略图，已有记录保持原样。切换接口后，新请求不会携带上一个接口的对话。原有「截屏直发」指令仍会发送整屏。
+
+**验证**　47 项自动化测试通过，Release 构建、R8、Lint 关键检查和 APK v2 签名验证通过。已比对 v1.0.0 的包名和签名证书。未使用真实 API 密钥或真机，悬浮键盘、无障碍截屏和各品牌后台相机仍需实机验证。
+
+### English
+
+**Upgrade**　Requires Android 11 or later. Install `DeepSeekStudyHelper-release.apk` over v1.0.0 from this repository. Keep the previous installation in place to preserve local data.
+
+- **Home and overlay**　Home groups the assistant status and permissions. Large titles, rounded sections, and light and dark palettes extend to the floating panel. Stop and Copy stay visible while scrolling long answers.
+- **Settings**　Test a DeepSeek connection without overwriting saved credentials. Tap Save to apply changes. Custom endpoints require HTTPS. Tap a shortcut to edit it or open its menu to reorder or delete it.
+- **History**　Search questions and answers across the latest 100 local entries. Expand an entry to copy its answer, review reasoning, or confirm deletion.
+- **Reliability**　Text shortcuts include the typed question. Duplicate taps no longer start overlapping sends, and interrupted streams no longer create incomplete history entries. Failed or cancelled sends restore the question if the input is still empty.
+- **Images and privacy**　New shortcuts start in crop mode. New thumbnails use only the selected region. Existing records are unchanged. Switching endpoints clears the previous conversation from subsequent requests. Existing instant-send shortcuts still send the full screen.
+
+**Verification**　All 47 automated tests passed, along with the release build, R8, vital lint checks, and APK v2 signature verification. The package ID and signing certificate match v1.0.0. Testing used mock responses and local Android rendering. A live API key and physical devices were unavailable for keyboard, accessibility capture, and OEM camera testing.
+
+---
+
 ## v1.0.0 · 2026-12-25
 
 ### 中文
